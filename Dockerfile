@@ -9,7 +9,7 @@
 # along.
 
 # renovate: datasource=docker depName=ghcr.io/linuxserver/baseimage-selkies
-ARG BASE_TAG=debiantrixie@sha256:fd79232cd3b1ce0810ab84494fc0cc79e297981fd42101d74aab673f969574cb
+ARG BASE_TAG=debiantrixie@sha256:a6358fc735908de98a673a832c80b359958cc54594d33b6f8d60adc6da71c8d7
 FROM ghcr.io/linuxserver/baseimage-selkies:${BASE_TAG}
 
 LABEL maintainer="junkerderprovinz"
@@ -22,19 +22,21 @@ LABEL org.opencontainers.image.vendor="junkerderprovinz"
 # TITLE feeds the PWA manifest; SELKIES_UI_TITLE is the visible tab/sidebar
 # title of the Selkies web client. Selkies will not start with basic auth on and
 # no password, so SELKIES_ENABLE_BASIC_AUTH=false keeps the no-login default;
-# the base's nginx still enforces HTTP basic auth once a real
-# CUSTOM_USER/PASSWORD is set.
+# Selkies still asks for HTTP basic auth once a real CUSTOM_USER/PASSWORD is
+# set.
 #
-# RESTART_APP=true turns on the base image's svc-watchdog, which runs the
-# openbox autostart again whenever the application disappears; otherwise
-# closing Stellarium leaves an empty black desktop until the container
-# restarts, since openbox keeps running on its own. The watchdog finds the
-# process by matching the autostart command line, which is why
-# rootfs/defaults/autostart does not `exec` the launch.
+# RESTART_APP=true has the Selkies window manager run the autostart again once
+# Stellarium has exited; otherwise closing it leaves an empty black screen until
+# the container restarts. The image runs a single app, so
+# SELKIES_SESSION_SWITCH takes the switch to the Selkies desktop shell out of
+# the window menus. SELKIES_APP_LOGS stays off: Stellarium prints thousands of
+# lines on every start, and the "STELLARIUM IS READY" banner from
+# svc-stellarium-ready has to stay the last block in `docker logs`.
 ENV TITLE="Stellarium" \
     SELKIES_UI_TITLE="Stellarium" \
     SELKIES_ENABLE_BASIC_AUTH="false" \
-    RESTART_APP="true"
+    RESTART_APP="true" \
+    SELKIES_SESSION_SWITCH="false"
 
 # At the DPI Selkies hands a HiDPI browser, Stellarium scales its panels but
 # draws the sky into a quarter of the window and leaves the rest black.
@@ -50,24 +52,20 @@ ENV SELKIES_USE_CSS_SCALING="true" \
 #     real-time OpenGL app, so this software-GL fallback is what makes it work
 #     on a GPU-less Unraid host,
 #   * libglu1-mesa (GLU) + mesa-utils (glxinfo, used to sanity-check GL),
-#   * dbus-x11 for the dbus-launch in the openbox autostart,
 #   * fontconfig + Noto/DejaVu so star/constellation/UI labels render (missing
 #     fonts show as blank boxes), incl. CJK for localized sky-culture names,
 #     plus locales.
 #
 # The upgrade takes the fixes Debian and Docker have published since
 # LinuxServer built the base. Its edits to package config files such as
-# sudoers are kept, and xvfb is held because the base replaces its Xvfb with
-# a patched build that an upgraded package would overwrite.
+# sudoers are kept.
 RUN set -eux; \
     apt-get update; \
-    apt-mark hold xvfb; \
     DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
         -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         stellarium \
         libgl1-mesa-dri libglu1-mesa mesa-utils \
-        dbus-x11 \
         fontconfig \
         fonts-noto fonts-noto-cjk fonts-noto-color-emoji \
         fonts-dejavu fonts-dejavu-core \
@@ -76,27 +74,7 @@ RUN set -eux; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
 
-# The base serves the web client without a cache header, so browsers keep the
-# page for days and show a black "connecting" screen while the container is
-# stopped. no-cache makes every load ask the container first.
-RUN set -eux; \
-    conf=/defaults/default.conf; \
-    grep -q 'location SUBFOLDER {' "$conf"; \
-    sed -i 's|^\( *\)location SUBFOLDER {|&\n\1  add_header Cache-Control "no-cache" always;|' "$conf"
-
 COPY rootfs/ /
-
-# rootfs/ ships svc-xorg/dependencies.d/init-dpi so the DPI oneshot settles
-# the DPI before Xvfb starts. If a base bump renamed that
-# service, the COPY above would create /etc/s6-overlay/s6-rc.d/svc-xorg as a
-# service directory with a dependency and no `type` file. s6-rc-compile would
-# then abort in stage 2 and every container exit at boot while the build stayed
-# green, so the failure would only show up in users' logs. Checking for the
-# base's own `type` file turns that into a build error instead.
-RUN set -eux; \
-    t=/etc/s6-overlay/s6-rc.d/svc-xorg/type; \
-    [ -f "$t" ] || { echo "ERROR: $t missing, the selkies base renamed or dropped svc-xorg; re-point rootfs/etc/s6-overlay/s6-rc.d/svc-xorg/dependencies.d/init-dpi at the new service"; exit 1; }; \
-    echo "stellarium: dpi oneshot ordered before svc-xorg"
 
 # Init-log banner: single source at .github/assets/banner-raw.txt (CR stripped
 # so a Windows checkout can't break it). Also blank the base's own adduser
@@ -113,8 +91,7 @@ RUN chmod +x /usr/local/bin/print-banner.sh \
              /etc/s6-overlay/s6-rc.d/init-dpi/run \
              /etc/s6-overlay/s6-rc.d/init-stellarium/run \
              /etc/s6-overlay/s6-rc.d/svc-stellarium-ready/run \
-             /defaults/autostart \
-             /defaults/startwm.sh
+             /defaults/autostart
 
 EXPOSE 3001
 VOLUME /config

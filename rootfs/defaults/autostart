@@ -1,20 +1,10 @@
 #!/bin/sh
-# openbox runs this with /bin/sh (dash) whatever the shebang says, and dash
-# silently skips bashisms such as [[ ]] and arrays.
+# The Selkies window manager runs this with /bin/sh (dash) whatever the shebang
+# says, and dash silently skips bashisms such as [[ ]] and arrays.
 #
-# Single-app session: Stellarium is launched as the session's main window, and
-# the base's openbox maximises it, so the planetarium fills the desktop.
-#
-# The launch below must not be an `exec`. openbox keeps running when this
-# script ends, so the base image's svc-watchdog, enabled by RESTART_APP in the
-# Dockerfile, restarts the app by watching for
-#
-#     pgrep -o -u abc -f "sh $HOME/.config/openbox/autostart"
-#
-# and `exec` replaces this process, so that pattern stops matching and a closed
-# Stellarium stays closed on an empty black desktop. Without `exec` the watchdog
-# reports the restart and Stellarium is back within two seconds. LinuxServer's
-# own Selkies images do not `exec` here either.
+# Single-app session: Stellarium is the only window, and the window manager
+# maximises it, so the planetarium fills the screen. With RESTART_APP set in the
+# Dockerfile, it runs this file again once everything started here has exited.
 
 # Pin the XDG dirs to the persistent /config tree for every PUID (under PUID=0
 # the session runs as literal root, whose default HOME differs from abc's).
@@ -31,6 +21,7 @@ STEL_USER_DIR="/config/.stellarium"
 
 echo "[stellarium-autostart] launching Stellarium (user-dir=$STEL_USER_DIR)" >&2
 
-# dbus-launch gives Stellarium a session bus (quiets the dbus warnings and lets
-# Qt portals work). --exit-with-session ties the bus to the app lifetime.
-dbus-launch --exit-with-session /usr/bin/stellarium --user-dir "$STEL_USER_DIR"
+# The session bus quiets Qt's dbus warnings and lets its portals work.
+# dbus-run-session ends the bus with Stellarium, so nothing it started outlives
+# the app and holds up the restart.
+exec dbus-run-session -- /usr/bin/stellarium --user-dir "$STEL_USER_DIR"

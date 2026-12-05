@@ -3,7 +3,7 @@
 .github/assets/banner-raw.txt text eol=lf
 
 # Everything under rootfs/ ships into the Linux image: extensionless s6 service
-# scripts (run), the openbox autostart, and configs. No binaries live here, so
+# scripts (run), the autostart, and configs. No binaries live here, so
 # the whole tree is pinned to LF and CRLF checkouts can't break shebangs.
 rootfs/** text eol=lf
 

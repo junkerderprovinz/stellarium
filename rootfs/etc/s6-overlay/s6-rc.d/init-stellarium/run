@@ -1,6 +1,6 @@
 #!/usr/bin/with-contenv bash
 # shellcheck shell=bash
-# Seeds the openbox session and the environment for Stellarium. The XDG paths
+# Seeds the session and the environment for Stellarium. The XDG paths
 # go into the s6 container environment so every process inherits them.
 set -e
 
@@ -13,18 +13,22 @@ set_env XDG_CONFIG_HOME  "/config/.config"
 set_env XDG_DATA_HOME    "/config/.local/share"
 set_env XDG_CACHE_HOME   "/config/.cache"
 
-# init-selkies-config copies the autostart only on first run, so it is copied
-# again on every start to carry an image update's launch command.
-mkdir -p /config/.config/openbox
-cp -af /defaults/autostart /config/.config/openbox/autostart
-chmod 0755 /config/.config/openbox/autostart
-
 # Stellarium's dedicated user directory (config, landscapes, downloaded star
 # catalogues, screenshots), created here so the autostart can pass it via
 # --user-dir and everything the user changes persists under /config.
 mkdir -p /config/.stellarium
 mkdir -p /config/.config /config/.local/share /config/.cache
 chown -R abc:abc /config/.stellarium /config/.config /config/.local /config/.cache 2>/dev/null || true
+
+# init-selkies-config copies the autostart only on first run, so it is copied
+# again on every start to carry an image update's launch command. An X11
+# session finds it in the openbox folder. It stays owned by root, as the base
+# leaves it under RESTART_APP, so the session user cannot swap the program the
+# window manager keeps restarting.
+mkdir -p /config/.config/openbox
+cp -f /defaults/autostart /config/.config/openbox/autostart
+chown root:root /config/.config/openbox/autostart
+chmod 0755 /config/.config/openbox/autostart
 
 log "init-stellarium done"
 exit 0
