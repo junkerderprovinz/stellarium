@@ -18,6 +18,13 @@ LABEL org.opencontainers.image.description="Stellarium for Unraid with a Selkies
 LABEL org.opencontainers.image.source="https://github.com/junkerderprovinz/stellarium"
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 LABEL org.opencontainers.image.vendor="junkerderprovinz"
+LABEL homepage.group="Tools" \
+      homepage.name="Stellarium" \
+      homepage.icon="https://raw.githubusercontent.com/junkerderprovinz/unraid-apps/main/stellarium/icon.png" \
+      homepage.description="Planetarium in the browser" \
+      glance.name="Stellarium" \
+      glance.icon="https://raw.githubusercontent.com/junkerderprovinz/unraid-apps/main/stellarium/icon.png" \
+      glance.description="Planetarium in the browser"
 
 # TITLE feeds the PWA manifest; SELKIES_UI_TITLE is the visible tab/sidebar
 # title of the Selkies web client. Selkies will not start with basic auth on and
