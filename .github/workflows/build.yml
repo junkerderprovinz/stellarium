@@ -13,12 +13,17 @@ name: Build & Push
 # and a merge job assembles the multi-arch manifest for both registries.
 #
 # Triggers:
-#   * Push to main   → tags: edge, main, sha-<short>
+#   * Push to main   → tags: edge, main, sha-<short>, and latest when every
+#                      commit since the newest release came from a Renovate
+#                      pull request
 #   * Tag v*.*.*     → tags: <version>, <major>, <major.minor>, and latest on
 #                      the newest version tag only
 #   * Weekly cron and manual workflow_dispatch → rebuild the newest release
 #                      without the layer cache, so its tags and latest pick up
-#                      Selkies base and trixie updates
+#                      Selkies base and trixie updates, or main under edge and
+#                      latest when it is ahead by Renovate commits only
+#
+# A change of our own waits on edge for the next release.
 
 on:
   push:
@@ -35,10 +40,18 @@ env:
   IMAGE_NAME: stellarium
 
 jobs:
-  # Rebuilds refresh the newest release, which is what people run, not the
-  # tip of main.
+  state:
+    if: github.event_name != 'pull_request' && github.ref_type != 'tag'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/release-state.yml@59ddd6f5a35ac6f4a3e623b1a0b2263b8158b191 # main
+
+  # Rebuilds refresh the newest release, which is what people run, unless main
+  # has moved on by Renovate commits alone and latest already carries it.
   release:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: state
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.state.outputs.components-only != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -112,7 +125,7 @@ jobs:
           load: true
           tags: stellarium:smoke-${{ matrix.arch }}
           cache-from: type=gha,scope=build-${{ matrix.arch }}
-          no-cache: ${{ needs.release.outputs.tag != '' }}
+          no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
       # Smoke-test gate: the stellarium binary must be present, and the Selkies
       # WebUI must respond, before anything is pushed. Runs natively on both
@@ -189,7 +202,7 @@ jobs:
           outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=build-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=build-${{ matrix.arch }}
-          no-cache: ${{ needs.release.outputs.tag != '' }}
+          no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
       - name: Export digest
         if: github.event_name != 'pull_request'
@@ -208,7 +221,7 @@ jobs:
           retention-days: 1
 
   merge:
-    needs: [ release, build ]
+    needs: [ state, release, build ]
     if: ${{ !failure() && !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
@@ -247,33 +260,42 @@ jobs:
         if: github.ref_type == 'tag'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # Is the tag being built the newest release in this repo?
-      #
-      # `latest` moves only for a tag build, and only for the highest version.
-      # Both halves are needed and they guard different accidents: gating on
-      # tags stops an unreleased merge to main from reaching everyone who pulls
-      # `latest`, and gating on "newest" stops a re-cut of an older version tag
-      # from dragging `latest` backwards onto it.
+      # A tag build moves `latest` only for the highest version, so a re-cut of
+      # an older version tag cannot drag it backwards. A push to main moves it
+      # only when everything since the newest release came from Renovate, which
+      # keeps a change of our own away from everyone who pulls `latest`.
       #
       # A checkout brings no tags with it, so they are fetched rather than
       # assumed. `sort -V` orders versions instead of strings, so v1.10.0 wins
       # over v1.9.0.
-      - name: Is this the newest release tag?
-        id: newest
-        if: github.ref_type == 'tag'
+      - name: Does this build move latest?
+        id: latest
+        env:
+          REBUILD_TAG: ${{ needs.release.outputs.tag }}
+          COMPONENTS_ONLY: ${{ needs.state.outputs.components-only }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          git fetch --tags --force --quiet
-          newest=$(git tag -l | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          echo "this tag: ${GITHUB_REF_NAME}"
-          echo "newest:   ${newest}"
-          if [ "$newest" = "${GITHUB_REF_NAME}" ]; then
-            echo "is_newest=true" >> "$GITHUB_OUTPUT"
+          move=false
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            git fetch --tags --force --quiet
+            newest=$(git tag -l | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            echo "this tag: ${GITHUB_REF_NAME}"
+            echo "newest:   ${newest}"
+            if [ "$newest" = "${GITHUB_REF_NAME}" ]; then
+              move=true
+            fi
+          elif [ -n "${REBUILD_TAG}" ]; then
+            move=true
+          elif [ "${GITHUB_REF}" = "refs/heads/${DEFAULT_BRANCH}" ] && [ "${COMPONENTS_ONLY}" = true ]; then
+            move=true
+          fi
+          if [ "$move" = true ]; then
             echo "-> this build moves :latest"
           else
-            echo "is_newest=false" >> "$GITHUB_OUTPUT"
             echo "-> this build leaves :latest where it is"
           fi
+          echo "move=${move}" >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata
         id: meta
@@ -285,10 +307,8 @@ jobs:
           # The action adds latest to every semver tag unless the flavor turns that off.
           flavor: |
             latest=false
-          # `latest` means "the newest released version", and nothing else, so
-          # an unreleased merge to main never reaches everyone pulling `latest`.
-          # A tag build sets it, and only when that tag is the newest release
-          # (see the step above), and so does a rebuild of the newest release.
+          # `latest` follows the step above: the newest release, or main when it
+          # differs from that release by Renovate commits alone.
           #
           # The tip of main gets `edge` instead. Still built, still smoke-tested
           # on both arches, still pullable, just nobody lands on it by accident.
@@ -299,7 +319,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.release.outputs.tag }}
             type=semver,pattern={{major}},value=${{ needs.release.outputs.tag }}
             type=raw,value=edge,enable=${{ github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch && needs.release.outputs.tag == '' }}
-            type=raw,value=latest,enable=${{ (github.ref_type == 'tag' && steps.newest.outputs.is_newest == 'true') || needs.release.outputs.tag != '' }}
+            type=raw,value=latest,enable=${{ steps.latest.outputs.move == 'true' }}
             type=sha,format=short,enable=${{ needs.release.outputs.tag == '' }}
 
       - name: Create multi-arch manifests
