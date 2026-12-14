@@ -9,7 +9,7 @@
 # along.
 
 # renovate: datasource=docker depName=ghcr.io/linuxserver/baseimage-selkies
-ARG BASE_TAG=debiantrixie@sha256:a6358fc735908de98a673a832c80b359958cc54594d33b6f8d60adc6da71c8d7
+ARG BASE_TAG=debiantrixie@sha256:eb20152fcf002a3dcbe1af86277b42af9c03d6fad31d03666dac63ec793b4103
 FROM ghcr.io/linuxserver/baseimage-selkies:${BASE_TAG}
 
 LABEL maintainer="junkerderprovinz"
