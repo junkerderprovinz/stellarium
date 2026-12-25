@@ -16,6 +16,7 @@ name: Build & Push
 #   * Push to main   → tags: edge, main, sha-<short>, and latest when every
 #                      commit since the newest release came from a Renovate
 #                      pull request
+#   * Other branch   → built and smoke-tested, nothing pushed
 #   * Tag v*.*.*     → tags: <version>, <major>, <major.minor>, and latest on
 #                      the newest version tag only
 #   * Weekly cron and manual workflow_dispatch → rebuild the newest release
@@ -27,7 +28,7 @@ name: Build & Push
 
 on:
   push:
-    branches: [ main ]
+    branches: [ '**', '!renovate/**' ]
     tags: [ 'v*.*.*' ]
   # A pull request builds and smoke-tests the image but pushes nothing.
   pull_request:
@@ -93,6 +94,10 @@ jobs:
       contents: read
       packages: write
       security-events: write
+    env:
+      # Only main, release tags and rebuilds of the newest release publish.
+      # Other branches build and smoke-test.
+      PUBLISH: ${{ github.ref_type == 'tag' || github.ref_name == 'main' || needs.release.outputs.tag != '' }}
 
     steps:
       - name: Checkout
@@ -104,7 +109,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Login to GHCR
-        if: github.event_name != 'pull_request'
+        if: env.PUBLISH == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -200,7 +205,7 @@ jobs:
           category: trivy-${{ matrix.arch }}
 
       - name: Push ${{ matrix.arch }} by digest
-        if: github.event_name != 'pull_request'
+        if: env.PUBLISH == 'true'
         id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -214,14 +219,14 @@ jobs:
           no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
       - name: Export digest
-        if: github.event_name != 'pull_request'
+        if: env.PUBLISH == 'true'
         run: |
           mkdir -p /tmp/digests
           digest="${{ steps.push.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
 
       - name: Upload digest
-        if: github.event_name != 'pull_request'
+        if: env.PUBLISH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: digests-${{ matrix.arch }}
@@ -231,7 +236,7 @@ jobs:
 
   merge:
     needs: [ state, release, build ]
-    if: ${{ !failure() && !cancelled() && github.event_name != 'pull_request' }}
+    if: ${{ !failure() && !cancelled() && (github.ref_type == 'tag' || github.ref_name == 'main' || needs.release.outputs.tag != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
