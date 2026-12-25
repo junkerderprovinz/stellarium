@@ -129,6 +129,9 @@ jobs:
             || { echo "❌ /usr/bin/stellarium missing, the package did not install"; exit 1; }
           echo "== stellarium --version (informational) =="
           docker run --rm --entrypoint sh "$img" -c 'timeout 30 stellarium --version 2>&1 | head -3' || echo "(--version did not print headlessly; not fatal)"
+          echo "== default locale present =="
+          docker run --rm --entrypoint sh "$img" -c 'locale -a | grep -qx en_US.utf8' \
+            || { echo "❌ en_US.UTF-8 missing, see the locale-gen step in the Dockerfile"; exit 1; }
           echo "== boot gate =="
           name=stel-smoke
           docker run -d --name "$name" -p 3000:3000 -p 3001:3001 "$img"

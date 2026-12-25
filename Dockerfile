@@ -66,6 +66,10 @@ ENV SELKIES_USE_CSS_SCALING="true" \
 # The upgrade takes the fixes Debian and Docker have published since
 # LinuxServer built the base. Its edits to package config files such as
 # sudoers are kept.
+#
+# The base has en_US.UTF-8 without listing it in /etc/locale.gen. An update of
+# the locales package rebuilds from that list and would delete it, which leaves
+# Stellarium in the C locale.
 RUN set -eux; \
     apt-get update; \
     DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
@@ -77,6 +81,8 @@ RUN set -eux; \
         fonts-noto fonts-noto-cjk fonts-noto-color-emoji \
         fonts-dejavu fonts-dejavu-core \
         locales coreutils sed; \
+    sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
+    locale-gen; \
     fc-cache -f >/dev/null 2>&1 || true; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
