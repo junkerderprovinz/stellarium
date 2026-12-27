@@ -84,19 +84,17 @@ If it has earned a place on your server or computer, toss a coin to your knight:
 
 The pictures come from a test instance set to Alice Springs on a July night.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-1.png"><img src="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-1-light.png" alt="Stellarium with the Milky Way over Alice Springs, from Crux on the left to Aquila on the right, with constellation lines and names" width="100%"></picture></p>
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-1.png"><img src="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-1-light.png" alt="Stellarium with the Milky Way over Alice Springs, from Crux on the left to Aquila on the right, with constellation lines and names" width="100%"></picture><br>
+  This is the real Stellarium desktop app, streamed from your server.
+</p>
 
-### The whole sky, in a browser tab
+<br><br>
 
-This is the real Stellarium desktop app, streamed from your server. Pick a place and a time and look up.
-
-<br>
-
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-2.png"><img src="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-2-light.png" alt="Stellarium zoomed into Scorpius with the constellation art on and the details of the star Antares in the corner" width="100%"></picture></p>
-
-### Click a star, read its story
-
-Stellarium tells you what it is, how bright it is and how far away. Turn on the constellation art and the scorpion around it appears.
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-2.png"><img src="https://raw.githubusercontent.com/junkerderprovinz/stellarium/main/.github/assets/screenshots/stellarium-2-light.png" alt="Stellarium zoomed into Scorpius with the constellation art on and the details of the star Antares in the corner" width="100%"></picture><br>
+  Click a star and Stellarium tells you what it is, how bright it is and how far away.
+</p>
 
 <br>
 
