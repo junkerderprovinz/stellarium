@@ -387,5 +387,5 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ vars.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
-          short-description: "Stellarium for Unraid, in your browser via Selkies: the open-source planetarium, no VNC client."
+          short-description: "Stellarium, the open-source planetarium, in your browser via Selkies, no VNC client."
           enable-url-completion: true

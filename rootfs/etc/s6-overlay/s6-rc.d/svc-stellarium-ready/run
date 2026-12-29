@@ -24,7 +24,7 @@ done
 [[ "${ready}" -eq 1 ]] && sleep 4
 
 # Printed here so the brand banner sits directly above the status line.
-/usr/local/bin/print-banner.sh "Stellarium for Unraid" "Selkies web desktop" 2>/dev/null || true
+/usr/local/bin/print-banner.sh "Stellarium" "Selkies web desktop" 2>/dev/null || true
 
 # Plain ANSI codes rather than tput, which needs a terminfo database a minimal
 # container may not have.

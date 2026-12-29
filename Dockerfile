@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
-# Stellarium for Unraid on LinuxServer.io's baseimage-selkies, streamed to the
+# Stellarium on LinuxServer.io's baseimage-selkies, streamed to the
 # browser as H.264 video. Stellarium is a real-time OpenGL planetarium, a
 # continuously rendered sky you pan, zoom and time-scrub, which is the kind of
 # interactive workload that stutters over noVNC and stays smooth as video.
@@ -14,7 +14,7 @@ FROM ghcr.io/linuxserver/baseimage-selkies:${BASE_TAG}
 
 LABEL maintainer="junkerderprovinz"
 LABEL org.opencontainers.image.title="stellarium"
-LABEL org.opencontainers.image.description="Stellarium for Unraid with a Selkies web desktop: the open-source planetarium in your browser, no VNC client"
+LABEL org.opencontainers.image.description="Stellarium, the open-source planetarium, in your browser via Selkies, no VNC client."
 LABEL org.opencontainers.image.source="https://github.com/junkerderprovinz/stellarium"
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 LABEL org.opencontainers.image.vendor="junkerderprovinz"
